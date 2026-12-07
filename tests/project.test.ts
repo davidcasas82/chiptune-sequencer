@@ -155,6 +155,77 @@ describe('project file', () => {
     engine.redo();
     expect(engine.mute[1]).toBe(1);
     expect(engine.solo[2]).toBe(0);
+    engine.redo();
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[2]).toBe(1);
+    expect(engine.canRedo).toBe(false);
+
+    const kept = engine.pattern.note[cell(0, 4)];
+    engine.apply((pattern) => {
+      pattern.note[cell(0, 4)] = 70;
+      pattern.length[cell(0, 4)] = 2;
+      pattern.volume[cell(0, 4)] = 9;
+    });
+    engine.commit();
+    engine.undo();
+    expect(engine.pattern.note[cell(0, 4)]).toBe(kept);
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[2]).toBe(1);
+    expect(engine.canRedo).toBe(true);
+    engine.setMute(1, true);
+    expect(engine.canRedo).toBe(true);
+    engine.redo();
+    expect(engine.pattern.note[cell(0, 4)]).toBe(70);
+    expect(engine.pattern.volume[cell(0, 4)]).toBe(9);
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[2]).toBe(1);
+  });
+
+  test('mute and solo stay their own undo steps around a note', () => {
+    const engine = createEngine();
+    const before = engine.pattern.note[cell(0, 4)];
+    engine.begin();
+    engine.preview((pattern) => {
+      pattern.note[cell(0, 4)] = 70;
+      pattern.length[cell(0, 4)] = 2;
+      pattern.volume[cell(0, 4)] = 9;
+    });
+    engine.setMute(1, true);
+    engine.setSolo(3, true);
+    expect(engine.pattern.note[cell(0, 4)]).toBe(70);
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[3]).toBe(1);
+    engine.commit();
+
+    engine.undo();
+    expect(engine.solo[3]).toBe(0);
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.pattern.note[cell(0, 4)]).toBe(70);
+    expect(engine.pattern.volume[cell(0, 4)]).toBe(9);
+    engine.undo();
+    expect(engine.mute[1]).toBe(0);
+    expect(engine.pattern.note[cell(0, 4)]).toBe(70);
+    engine.undo();
+    expect(engine.pattern.note[cell(0, 4)]).toBe(before);
+    expect(engine.canUndo).toBe(false);
+
+    engine.redo();
+    expect(engine.pattern.note[cell(0, 4)]).toBe(70);
+    expect(engine.mute[1]).toBe(0);
+    expect(engine.solo[3]).toBe(0);
+    engine.redo();
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[3]).toBe(0);
+    engine.redo();
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[3]).toBe(1);
+    expect(engine.canRedo).toBe(false);
+
+    engine.setMute(1, false);
+    engine.undo();
+    expect(engine.mute[1]).toBe(1);
+    expect(engine.solo[3]).toBe(1);
+    expect(engine.pattern.note[cell(0, 4)]).toBe(70);
   });
 
   test('an older song without a preset mark still loads', () => {

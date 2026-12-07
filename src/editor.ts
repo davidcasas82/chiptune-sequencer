@@ -1,4 +1,5 @@
 import {
+  clampSelection,
   clearNote,
   clearSelection,
   dropDrum,
@@ -404,7 +405,13 @@ export function mountEditor(engine: Engine): { fresh: () => void } {
     return next;
   }
 
+  function containSelection(): void {
+    const next = clampSelection(selection, engine.pattern.steps);
+    if (next !== selection) selection = next;
+  }
+
   function selectionBox(): Box | null {
+    containSelection();
     if (!selection) return null;
     return { c0: selection.c0, c1: selection.c1, s0: selection.s0, s1: selection.s1 };
   }
@@ -825,17 +832,20 @@ export function mountEditor(engine: Engine): { fresh: () => void } {
   }
 
   function doCopy(): void {
+    containSelection();
     if (selection) engine.copy(selection.c0, selection.s0, selection.c1, selection.s1);
     else engine.copy(channel, step, channel, step);
   }
 
   function doPaste(): void {
+    containSelection();
     const ch = selection ? Math.min(selection.c0, selection.c1) : channel;
     const at = selection ? Math.min(selection.s0, selection.s1) : step;
     engine.paste(ch, at);
   }
 
   function doDelete(): void {
+    containSelection();
     if (!selection) return;
     const box = selection;
     engine.apply((pattern) => {
@@ -879,6 +889,7 @@ export function mountEditor(engine: Engine): { fresh: () => void } {
   }
 
   function sync(): void {
+    containSelection();
     const playing = engine.playing ? 'Stop' : 'Play';
     if (playButton.textContent !== playing) playButton.textContent = playing;
     setOn(playButton, engine.playing);

@@ -486,10 +486,15 @@ export function createEngine(): Engine {
     return true;
   }
 
+  function finishOpenEdit(): void {
+    if (history.base) commitSong(history, song);
+  }
+
   function setMute(channel: number, on: boolean): void {
     if (channel < 0 || channel >= MAX_CHANNELS) return;
     const next = on ? 1 : 0;
     if (mute[channel] === next) return;
+    finishOpenEdit();
     beginSong(history, song);
     mute[channel] = next;
     commitSong(history, song);
@@ -501,6 +506,7 @@ export function createEngine(): Engine {
     if (channel < 0 || channel >= MAX_CHANNELS) return;
     const next = on ? 1 : 0;
     if (solo[channel] === next) return;
+    finishOpenEdit();
     beginSong(history, song);
     solo[channel] = next;
     commitSong(history, song);

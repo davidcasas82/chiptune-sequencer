@@ -1,4 +1,5 @@
 import {
+  clampSelection,
   copyRect,
   findNote,
   pasteRect,
@@ -385,16 +386,17 @@ export function toggleMarker(song: Song, entry: number): void {
 }
 
 function areaOf(pattern: Pattern, box: Box | null): Box {
-  const s1 = pattern.steps - 1;
-  if (!box) return { c0: 0, c1: MAX_CHANNELS - 1, s0: 0, s1 };
-  let c0 = Math.min(box.c0, box.c1);
-  let c1 = Math.max(box.c0, box.c1);
-  let s0 = Math.min(box.s0, box.s1);
-  let sHi = Math.max(box.s0, box.s1);
+  const last = Math.max(0, pattern.steps - 1);
+  if (!box) return { c0: 0, c1: MAX_CHANNELS - 1, s0: 0, s1: last };
+  const clamped = clampSelection(box, pattern.steps);
+  if (!clamped) return { c0: 0, c1: -1, s0: 0, s1: -1 };
+  let c0 = Math.min(clamped.c0, clamped.c1);
+  let c1 = Math.max(clamped.c0, clamped.c1);
+  const s0 = Math.min(clamped.s0, clamped.s1);
+  const sHi = Math.max(clamped.s0, clamped.s1);
   if (c0 < 0) c0 = 0;
   if (c1 >= MAX_CHANNELS) c1 = MAX_CHANNELS - 1;
-  if (s0 < 0) s0 = 0;
-  if (sHi > s1) sHi = s1;
+  if (c0 > c1) return { c0: 0, c1: -1, s0: 0, s1: -1 };
   return { c0, c1, s0, s1: sHi };
 }
 
@@ -656,6 +658,7 @@ export function duplicateNotes(pattern: Pattern, box: Box | null): void {
     return;
   }
   const area = areaOf(pattern, box);
+  if (area.c0 > area.c1 || area.s0 > area.s1) return;
   const coversPattern = area.s0 === 0 && area.s1 >= pattern.steps - 1;
   if (coversPattern) {
     duplicateSpan(pattern, area.c0, area.c1);

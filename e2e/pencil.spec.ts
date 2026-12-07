@@ -458,6 +458,28 @@ test('a pencil press does not open the menu, and the callout is blocked', async 
   expect(playPrevented).toBe(true);
 });
 
+test('a pencil stroke writes a note and undo puts the old loudness back', async ({ page }) => {
+  await settle(page);
+  await expect(page.locator('#tool-draw')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#note-out')).toHaveText('C5');
+  await expect(page.locator('#vol-read')).toHaveText('0F');
+  const roll = await rollBox(page);
+  const client = await session(page);
+  const x = cellX(roll, 2);
+  const y = roll.y + roll.height / 2;
+  await point(client, { type: 'mousePressed', x, y, kind: 'pen', pressure: 0.02, buttons: 1 });
+  await point(client, { type: 'mouseReleased', x, y, kind: 'pen', pressure: 0, buttons: 0 });
+  await frames(page);
+  await expect(page.locator('#note-out')).not.toHaveText('C5');
+  const note = await page.locator('#note-out').innerText();
+  await expect(page.locator('#vol-read')).toHaveText('04');
+
+  await page.locator('#undo').click();
+  await frames(page);
+  await expect(page.locator('#note-out')).toHaveText(note);
+  await expect(page.locator('#vol-read')).toHaveText('0F');
+});
+
 test('every piano-roll row has a label', async ({ page }) => {
   await settle(page);
   const melody = await rowReport(page);
