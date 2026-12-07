@@ -142,15 +142,31 @@ export function clearNote(pattern: Pattern, channel: number, step: number): void
   clearStart(pattern, channel, found.start);
 }
 
-export function clearSelection(
-  pattern: Pattern,
-  span: { c0: number; c1: number; s0: number; s1: number } | null,
-): boolean {
-  if (!span) return false;
-  const c0 = Math.min(span.c0, span.c1);
-  const c1 = Math.max(span.c0, span.c1);
-  const s0 = Math.min(span.s0, span.s1);
-  const s1 = Math.max(span.s0, span.s1);
+export type StepSpan = { c0: number; c1: number; s0: number; s1: number };
+
+export function clampSelection<T extends StepSpan>(span: T | null, steps: number): T | null {
+  if (!span) return null;
+  const count = Math.floor(steps);
+  if (!Number.isFinite(count) || count <= 0) return null;
+  const last = count - 1;
+  const lo = Math.min(span.s0, span.s1);
+  const hi = Math.max(span.s0, span.s1);
+  if (hi < 0 || lo > last) return null;
+  if (lo >= 0 && hi <= last) return span;
+  const start = lo < 0 ? 0 : lo;
+  const end = hi > last ? last : hi;
+  if (start > end) return null;
+  if (span.s0 <= span.s1) return { ...span, s0: start, s1: end };
+  return { ...span, s0: end, s1: start };
+}
+
+export function clearSelection(pattern: Pattern, span: StepSpan | null): boolean {
+  const box = clampSelection(span, pattern.steps);
+  if (!box) return false;
+  const c0 = Math.min(box.c0, box.c1);
+  const c1 = Math.max(box.c0, box.c1);
+  const s0 = Math.min(box.s0, box.s1);
+  const s1 = Math.max(box.s0, box.s1);
   for (let channel = c0; channel <= c1; channel++) {
     for (let step = s0; step <= s1; step++) clearNote(pattern, channel, step);
   }
@@ -348,13 +364,31 @@ export function setPatternSteps(pattern: Pattern, steps: number): void {
   }
 }
 
+function blankClip(rows: number): Clip {
+  return {
+    rows,
+    cols: 0,
+    note: new Uint8Array(0),
+    length: new Uint8Array(0),
+    volume: new Uint8Array(0),
+    drum: new Uint8Array(0),
+    pitch: new Uint8Array(0),
+    stepDuty: new Uint8Array(0),
+    stepArp: new Uint8Array(0),
+    nudge: new Int8Array(0),
+    drumMask: new Uint8Array(0),
+  };
+}
+
 export function copyRect(pattern: Pattern, c0: number, s0: number, c1: number, s1: number): Clip {
   const ch0 = Math.max(0, Math.min(c0, c1));
   const ch1 = Math.min(MAX_CHANNELS - 1, Math.max(c0, c1));
-  const st0 = Math.max(0, Math.min(s0, s1));
-  const st1 = Math.min(pattern.steps - 1, Math.max(s0, s1));
   const rows = Math.max(1, ch1 - ch0 + 1);
-  const cols = Math.max(1, st1 - st0 + 1);
+  const span = clampSelection({ c0, c1, s0, s1 }, pattern.steps);
+  if (!span || ch0 > ch1) return blankClip(rows);
+  const st0 = Math.min(span.s0, span.s1);
+  const st1 = Math.max(span.s0, span.s1);
+  const cols = st1 - st0 + 1;
   const note = new Uint8Array(rows * cols);
   note.fill(EMPTY);
   const length = new Uint8Array(rows * cols);

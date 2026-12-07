@@ -20,6 +20,7 @@ import {
 } from '../src/audio/synth';
 import {
   cancelEdit,
+  clampSelection,
   clearNote,
   clearSelection,
   commitEdit,
@@ -271,6 +272,39 @@ describe('pattern edits', () => {
     cancelEdit(history, pattern);
     expect(pattern.note[cell(0, 0)]).toBe(60);
     expect(undoEdit(history, pattern)).toBe(false);
+  });
+
+  test('a selection past the new pattern end is clamped or cleared', () => {
+    const inside = { c0: 0, c1: 2, s0: 4, s1: 10 };
+    expect(clampSelection(inside, 16)).toBe(inside);
+    expect(clampSelection({ c0: 1, c1: 3, s0: 8, s1: 24 }, 16)).toEqual({ c0: 1, c1: 3, s0: 8, s1: 15 });
+    expect(clampSelection({ c0: 0, c1: 1, s0: 30, s1: 10 }, 16)).toEqual({ c0: 0, c1: 1, s0: 15, s1: 10 });
+    expect(clampSelection({ c0: 2, c1: 4, s0: 20, s1: 28 }, 16)).toBeNull();
+    expect(clampSelection({ c0: 2, c1: 4, s0: 28, s1: 20 }, 16)).toBeNull();
+    expect(clampSelection(null, 16)).toBeNull();
+
+    const pattern = createPattern();
+    pattern.steps = 32;
+    putNote(pattern, 0, 12, 2, 60, 11, 0);
+    putNote(pattern, 1, 20, 1, 64, 8, 0);
+    setPatternSteps(pattern, 16);
+    expect(pattern.note[cell(1, 20)]).toBe(64);
+
+    const hanging = { c0: 0, c1: 1, s0: 10, s1: 24 };
+    expect(clearSelection(pattern, hanging)).toBe(true);
+    expect(pattern.note[cell(0, 12)]).toBe(EMPTY);
+    expect(pattern.note[cell(1, 20)]).toBe(64);
+
+    expect(clearSelection(pattern, { c0: 1, c1: 1, s0: 20, s1: 28 })).toBe(false);
+    expect(pattern.note[cell(1, 20)]).toBe(64);
+
+    const ghost = copyRect(pattern, 1, 20, 1, 28);
+    expect(ghost.cols).toBe(0);
+    expect(Array.from(ghost.note)).not.toContain(64);
+    const kept = copyRect(pattern, 1, 14, 1, 22);
+    expect(kept.cols).toBe(2);
+    expect(kept.note[0]).toBe(pattern.note[cell(1, 14)]);
+    expect(Array.from(kept.note)).not.toContain(64);
   });
 
   test('an empty selection deletes nothing', () => {
